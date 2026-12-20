@@ -36,7 +36,7 @@ Claude erledigt den Rest (klonen, konfigurieren) und fragt dich nur nach deinem 
 *Wenn dich jemand bittet, dieses Repo einzurichten, arbeite diese Schritte ab — Ziel: **EIN Befehl, danach läuft alles**. Erledige die Voraussetzungen selbst, lass den User nichts vorinstallieren.*
 
 1. **Voraussetzungen prüfen & ggf. installieren:**
-   - `git --version` und `node --version` prüfen (Node ≥ 20 — wird für den n8n-MCP-Server via `npx` gebraucht).
+   - `git --version` und `node --version` prüfen (Node ≥ 20 — wird für den n8n-MCP-Server via `npx` gebraucht; meldet npm später „EBADENGINE“, ist das nur ein Hinweis auf `engines` 24.x für den Bau-Server: nichts ändern).
    - Fehlt etwas, installieren:
      - **Windows:** `winget install --silent --accept-package-agreements --accept-source-agreements Git.Git` bzw. `OpenJS.NodeJS.LTS`
      - **macOS:** `brew install git node` (kein Homebrew vorhanden? → von [nodejs.org](https://nodejs.org) bzw. [git-scm.com](https://git-scm.com))

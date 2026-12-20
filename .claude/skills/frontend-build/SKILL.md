@@ -19,7 +19,7 @@ Verbindliche Konventionen für Web-Frontends. Ziel: keine Stack-Drift, keine bek
 | Pfad-Alias | `@/*` → `./*` |
 | Map-Apps | `maplibre-gl@^4.7`, **dynamisch** importiert (SSR-safe), OSM-Raster ohne API-Key |
 
-`tsconfig` Eckwerte: `noEmit`, `jsx: preserve`, `moduleResolution: bundler`, `module: esnext`, `skipLibCheck`, `paths: {"@/*": ["./*"]}`.
+`tsconfig` Eckwerte: `noEmit`, `jsx: react-jsx` (setzt Next.js 16 selbst), `moduleResolution: bundler`, `module: esnext`, `skipLibCheck`, `paths: {"@/*": ["./*"]}`.
 
 ### Versions-Policy
 Auf **current-stable** pinnen und bewusst nachziehen — nicht Bleeding-Edge jagen, aber auch nicht Majors zurückfallen lassen. Konkret: Framework/React/Tailwind auf dem aktuellen stabilen Major (Stand 2026-06: Next 16, React 19, Tailwind 4), **TypeScript** bewusst auf dem neuesten **5.x** halten, bis sich der jüngste TS-Major (6.x) gesetzt hat. Tailwind 3→4 ist Breaking (CSS-first, kein JS-Config).
@@ -52,6 +52,8 @@ export default {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },
+  // Kein Turbopack-Cache für `next build`, wie im frontend-starter (Grund im Skill frontend-scaffold)
+  experimental: { turbopackFileSystemCacheForBuild: false },
 };
 ```
 
