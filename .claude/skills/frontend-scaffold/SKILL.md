@@ -31,15 +31,19 @@ Nach dem Kopieren: `node_modules/`, `.next/`, `.git/` entfernen, `package.json` 
   "name": "<projekt>-frontend",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint" },
-  "dependencies": { "next": "^16.2.0", "react": "^19.2.0", "react-dom": "^19.2.0" },
+  "engines": { "node": "24.x" },
+  "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
+  "dependencies": { "next": "^16.5.3", "react": "^19.2.0", "react-dom": "^19.2.0" },
   "devDependencies": {
     "@types/node": "^22.0.0", "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0",
-    "@tailwindcss/postcss": "^4.3.0", "tailwindcss": "^4.3.0", "typescript": "^5.9.0"
+    "@tailwindcss/postcss": "4.3.0", "tailwindcss": "4.3.0", "typescript": "^5.9.0"
   }
 }
 ```
-> Tailwind 4 braucht **kein** `autoprefixer`/`postcss` mehr (das Plugin `@tailwindcss/postcss` bündelt Lightning CSS). Exakte Patch-Versionen vor dem Festschreiben mit `npm view <pkg> version` prüfen.
+> Kein `lint`-Script mit `next lint`: Das Kommando gibt es in Next.js 16 nicht mehr. Wer Linting braucht, richtet ESLint separat ein (`"lint": "eslint ."` plus eslint-devDependencies) und aktualisiert danach die `package-lock.json` mit `npm install`.
+> Tailwind 4 braucht **kein** `autoprefixer`/`postcss` mehr (das Plugin `@tailwindcss/postcss` bündelt Lightning CSS). Exakte Patch-Versionen vor dem Festschreiben mit `npm view <pkg> version` prüfen, außer bei Tailwind (siehe nächster Hinweis).
+> ⚠️ **`engines` stehen lassen und Tailwind exakt auf 4.3.0 lassen** (`tailwindcss` und `@tailwindcss/postcss`, ohne `^`). Ab 4.3.5 lädt Tailwind `magic-string` 1.x, ein reines ES-Modul. Ohne `engines` baut ein Server mit Coolify und Nixpacks mit Node 22.11 aus einem alten Paketstand und kann es nicht per `require()` laden: Das Veröffentlichen bricht mit „require() of ES Module …/magic-string“ ab, lokal mit neuerem Node fällt es nicht auf. Mit `"engines": { "node": "24.x" }` nimmt Nixpacks einen neueren Paketstand, dann baut auch Tailwind ab 4.3.5 (geprüft 03.12.2026). Der Pin auf 4.3.0 bleibt als Netz für Server ohne diese Wirkung.
+> ⚠️ **Nicht `NIXPACKS_NODE_VERSION=24` als Umgebungswert setzen.** Ohne `engines` scheitert der Bau damit schon beim Einrichten („undefined variable 'nodejs_24'“). Die Node-Version steuert allein `engines`.
 - Map-App: zusätzlich `"maplibre-gl": "^4.7.1"` unter dependencies.
 - AI-Streaming (Muster C): zusätzlich `"ai": "^6.0.0"`, `"@ai-sdk/anthropic": "^3.0.0"`, `"@ai-sdk/react": "^3.0.0"` unter dependencies (Code-Snippets im Skill `frontend-build`).
 - Prosa/Markdown-lastig: `"@tailwindcss/typography": "^0.5.15"` unter devDependencies, in TW4 via `@plugin "@tailwindcss/typography";` in der globalen CSS aktivieren.
@@ -51,7 +55,7 @@ Nach dem Kopieren: `node_modules/`, `.next/`, `.git/` entfernen, `package.json` 
     "lib": ["dom", "dom.iterable", "esnext"], "allowJs": true, "skipLibCheck": true,
     "strict": true, "noEmit": true, "esModuleInterop": true, "module": "esnext",
     "moduleResolution": "bundler", "resolveJsonModule": true, "isolatedModules": true,
-    "jsx": "preserve", "incremental": true, "plugins": [{ "name": "next" }],
+    "jsx": "react-jsx", "incremental": true, "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
@@ -59,7 +63,15 @@ Nach dem Kopieren: `node_modules/`, `.next/`, `.git/` entfernen, `package.json` 
 }
 ```
 
-`next.config.mjs` — **nur Muster B** (Proxy):
+`next.config.mjs`, Muster A (ohne Proxy):
+```js
+/** @type {import('next').NextConfig} */
+export default {
+  // Kein Turbopack-Cache für `next build` (Grund im Hinweis darunter).
+  experimental: { turbopackFileSystemCacheForBuild: false },
+};
+```
+`next.config.mjs`, Muster B (Proxy):
 ```js
 const backend = process.env.BACKEND_URL || "http://127.0.0.1:8080";
 /** @type {import('next').NextConfig} */
@@ -67,9 +79,10 @@ export default {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },
+  experimental: { turbopackFileSystemCacheForBuild: false },
 };
 ```
-Muster A: leeres `next.config.js` (Vercel-Defaults) genügt.
+> ⚠️ **Build-Cache aus** (`experimental.turbopackFileSystemCacheForBuild: false`, im `frontend-starter` schon gesetzt): Next.js 16 speichert bei `next build` Zwischenstände in `.next/cache/turbopack`, und der Build-Server behält `.next/cache` von Bau zu Bau. Am 03.12.2026 kam so ein einmal gecachter Fehler auch nach der Reparatur bei jedem Bau wieder. Lokal landen ohne den Schalter außerdem Umgebungswerte im Cache. `next dev` behält seinen Cache.
 
 **Tailwind 4 (CSS-first — kein `tailwind.config.ts` mehr):**
 
