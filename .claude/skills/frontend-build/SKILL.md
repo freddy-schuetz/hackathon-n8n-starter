@@ -54,6 +54,8 @@ export default {
   },
   // Kein Turbopack-Cache für `next build`, wie im frontend-starter (Grund im Skill frontend-scaffold)
   experimental: { turbopackFileSystemCacheForBuild: false },
+  // Bildoptimierer aus wie im frontend-starter (Abschnitt „Bilder“ unten)
+  images: { unoptimized: process.env.IMAGE_OPTIMIZER_ENABLED !== "true" },
 };
 ```
 
@@ -64,7 +66,9 @@ export default {
 
 **Nur** wenn eine Chat-UI **Token-Streaming** ins eigene Frontend braucht (sonst AI über n8n!). Dünner Route Handler, kein eigenes Backend. Provider: **Anthropic direkt** (Vercel-freundlich, Env-Key).
 
-Deps: `ai@^6`, `@ai-sdk/anthropic@^3`, `@ai-sdk/react@^3`. Env: `ANTHROPIC_API_KEY`.
+Deps: `ai@^6`, `@ai-sdk/anthropic@^3`, `@ai-sdk/react@^3`. Env: `ANTHROPIC_API_KEY` + `CHAT_ENABLED`.
+
+⚠️ **Offener KI-Proxy:** Ein Route Handler wie unten hat **keinen Login**. Veröffentlicht mit echtem Key kann jede Person, die die Adresse kennt, auf Kosten des Keys chatten. Deshalb nur mit Schutz (Login, Zugangscode) öffentlich betreiben, einen Schalter wie `CHAT_ENABLED` vorsehen und Anfragegröße sowie `maxOutputTokens` begrenzen (siehe `frontend-starter/app/api/chat/route.ts`).
 
 `lib/ai/model.ts` — eine Stelle für Provider + Modell:
 ```ts
@@ -72,21 +76,26 @@ import { anthropic } from "@ai-sdk/anthropic"; // liest ANTHROPIC_API_KEY aus de
 export const getModel = () => anthropic("claude-opus-4-8");
 ```
 
-`app/api/chat/route.ts` — Streaming-Endpoint:
+`app/api/chat/route.ts` — Streaming-Endpoint (Kern, im Starter zusätzlich mit Grenzen für Anfragegröße und Nachrichtenzahl):
 ```ts
 import { streamText, convertToModelMessages, type UIMessage } from "ai";
 import { getModel } from "@/lib/ai/model";
 
 export async function POST(req: Request) {
+  if (process.env.CHAT_ENABLED !== "true") return new Response("aus", { status: 403 });
   const { messages }: { messages: UIMessage[] } = await req.json();
-  const result = streamText({ model: getModel(), messages: await convertToModelMessages(messages) });
+  const result = streamText({
+    model: getModel(),
+    messages: await convertToModelMessages(messages),
+    maxOutputTokens: 1024,
+  });
   return result.toUIMessageStreamResponse();
 }
 ```
 
 Client (`"use client"`) mit `useChat` aus `@ai-sdk/react` (Default-Endpoint `POST /api/chat`):
 ```tsx
-const { messages, sendMessage, status } = useChat();
+const { messages, sendMessage, status, error } = useChat();
 // senden:  sendMessage({ text: input })
 // rendern: message.parts.filter(p => p.type === "text").map(p => p.text).join("")
 ```
@@ -108,11 +117,23 @@ const { messages, sendMessage, status } = useChat();
 2. `npm run dev` für visuelle Preview der Änderung.
 3. Erst dann `git push`.
 
+## Bilder: Bildoptimierer standardmäßig aus
+
+Der `frontend-starter` schaltet den Bildoptimierer von Next.js (`/_next/image`) in `next.config.mjs` ab, solange `IMAGE_OPTIMIZER_ENABLED` nicht `true` ist. Bilder über `next/image` erscheinen dann in Originalgröße und Originalformat.
+
+Grund: Der Optimierer holt Bilder über den eigenen Server nach und folgt dabei auch Rewrites wie dem `/api`-Proxy aus Muster B. Eine Anfrage an `/_next/image?url=/api/...` erreicht so das Backend, an Regeln eines vorgeschalteten Webservers vorbei. Außerdem war der Optimierer in Next.js schon mehrfach Ort von Sicherheitslücken.
+
+- Bilder gleich in passender Größe nach `public/` legen (WebP oder JPEG, selten breiter als 1600 px).
+- Einschalten nur, wenn eine App viele große eigene Bilder zeigt und die Ladezeit wirklich zählt: `IMAGE_OPTIMIZER_ENABLED=true` beim Bauen **und** beim Start setzen (lokal in `.env.local`, veröffentlicht als Umgebungsvariable der App), dann neu bauen bzw. neu veröffentlichen. Fehlt der Wert beim Start, zeigen die Seiten kaputte Bilder; fehlt er nur beim Bauen, nutzen die Seiten den Optimierer nicht, erreichbar ist er trotzdem.
+- Eingeschaltet: keine Rewrites auf `/api` (Muster B) in derselben App, Bilder fremder Server nur über eine enge `images.remotePatterns`-Liste.
+- Die `images`-Zeile beim Umbau von `next.config.mjs` stehen lassen.
+
 ## Env-Var-Checkliste
 
 - n8n-Webhook (Muster A): `NEXT_PUBLIC_N8N_BASE`
 - FastAPI-/Monorepo-App (Muster B): `BACKEND_URL` (Prod)
-- AI-Streaming (Muster C): `ANTHROPIC_API_KEY`
+- AI-Streaming (Muster C): `ANTHROPIC_API_KEY` + `CHAT_ENABLED=true` (öffentlich nur mit Schutz)
+- Bildoptimierer: `IMAGE_OPTIMIZER_ENABLED` (Standard aus; nur mit Grund und dann beim Bauen und beim Start, siehe „Bilder“)
 - App-eigene Secrets: nur in `.env.local` / Vercel-Dashboard, nie im Repo.
 
 ## a11y-Mini-Checkliste (vor Release)

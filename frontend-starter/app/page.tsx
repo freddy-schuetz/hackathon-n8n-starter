@@ -74,7 +74,7 @@ export default function Home() {
         <a href="/chat" className="text-brand underline">
           /chat
         </a>{" "}
-        (braucht <code>ANTHROPIC_API_KEY</code>).
+        (braucht <code>ANTHROPIC_API_KEY</code> und <code>CHAT_ENABLED=true</code>).
       </p>
     </main>
   );
