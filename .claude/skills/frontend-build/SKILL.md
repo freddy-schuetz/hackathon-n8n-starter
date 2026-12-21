@@ -68,7 +68,7 @@ export default {
 
 Deps: `ai@^6`, `@ai-sdk/anthropic@^3`, `@ai-sdk/react@^3`. Env: `ANTHROPIC_API_KEY` + `CHAT_ENABLED`.
 
-⚠️ **Offener KI-Proxy:** Ein Route Handler wie unten hat **keinen Login**. Veröffentlicht mit echtem Key kann jede Person, die die Adresse kennt, auf Kosten des Keys chatten. Deshalb nur mit Schutz (Login, Zugangscode) öffentlich betreiben, einen Schalter wie `CHAT_ENABLED` vorsehen und Anfragegröße sowie `maxOutputTokens` begrenzen (siehe `frontend-starter/app/api/chat/route.ts`).
+⚠️ **Offener KI-Proxy:** Ein Route Handler wie unten hat **keinen Login**. Veröffentlicht mit echtem Key kann jede Person, die die Adresse kennt, auf Kosten des Keys chatten. Deshalb nur mit Schutz (Login, Zugangscode) öffentlich betreiben, einen Schalter wie `CHAT_ENABLED` vorsehen, Anfragegröße sowie `maxOutputTokens` begrenzen und nur Text-Teile von `user` und `assistant` ans Modell geben (siehe `frontend-starter/app/api/chat/route.ts`). Sonst kann der Browser Dateien von beliebigen Adressen (teils lädt sie der eigene Server) oder eigene `system`-Nachrichten unterschieben.
 
 `lib/ai/model.ts` — eine Stelle für Provider + Modell:
 ```ts
@@ -84,9 +84,14 @@ import { getModel } from "@/lib/ai/model";
 export async function POST(req: Request) {
   if (process.env.CHAT_ENABLED !== "true") return new Response("aus", { status: 403 });
   const { messages }: { messages: UIMessage[] } = await req.json();
+  // Nur Text von user und assistant ans Modell: keine Dateien, keine system-Nachrichten aus dem Browser
+  const nurText = messages
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({ ...m, parts: m.parts.filter((p) => p.type === "text") }))
+    .filter((m) => m.parts.length > 0);
   const result = streamText({
     model: getModel(),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(nurText),
     maxOutputTokens: 1024,
   });
   return result.toUIMessageStreamResponse();

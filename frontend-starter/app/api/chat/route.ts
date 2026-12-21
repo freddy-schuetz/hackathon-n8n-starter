@@ -21,6 +21,32 @@ function parseJson(text: string): unknown {
   }
 }
 
+// Gibt nur Text von user und assistant ans Modell weiter. Datei-, Quellen- und Werkzeug-Teile sowie
+// system-Nachrichten aus dem Browser fallen weg: Der Chat braucht sie nicht, und über Datei-Teile
+// könnte jede Person Dateien von beliebigen Adressen unterschieben (teils lädt sie der Server selbst).
+function nurText(messages: unknown[]): UIMessage[] {
+  const sauber: UIMessage[] = [];
+  messages.forEach((m, i) => {
+    if (typeof m !== "object" || m === null) return;
+    const { id, role, parts } = m as { id?: unknown; role?: unknown; parts?: unknown };
+    if (role !== "user" && role !== "assistant") return;
+    if (!Array.isArray(parts)) return;
+    const texte: string[] = [];
+    for (const p of parts) {
+      if (typeof p !== "object" || p === null) continue;
+      const { type, text } = p as { type?: unknown; text?: unknown };
+      if (type === "text" && typeof text === "string" && text.length > 0) texte.push(text);
+    }
+    if (texte.length === 0) return;
+    sauber.push({
+      id: typeof id === "string" ? id : String(i),
+      role,
+      parts: texte.map((text) => ({ type: "text" as const, text })),
+    });
+  });
+  return sauber;
+}
+
 export async function POST(req: Request) {
   if (process.env.CHAT_ENABLED !== "true") {
     return new Response(
@@ -43,9 +69,14 @@ export async function POST(req: Request) {
     return new Response("Der Chat ist zu lang. Bitte die Seite neu laden.", { status: 413 });
   }
 
+  const nachrichten = nurText(messages);
+  if (nachrichten.length === 0) {
+    return new Response("Ungültige Anfrage.", { status: 400 });
+  }
+
   const result = streamText({
     model: getModel(),
-    messages: await convertToModelMessages(messages as UIMessage[]),
+    messages: await convertToModelMessages(nachrichten),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
   });
   return result.toUIMessageStreamResponse();

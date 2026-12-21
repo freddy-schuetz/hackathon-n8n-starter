@@ -69,6 +69,8 @@ Nach dem Kopieren: `node_modules/`, `.next/`, `.git/` entfernen, `package.json` 
 export default {
   // Kein Turbopack-Cache für `next build` (Grund im Hinweis darunter).
   experimental: { turbopackFileSystemCacheForBuild: false },
+  // Bildoptimierer aus wie im frontend-starter (Grund im Skill frontend-build, Abschnitt „Bilder“)
+  images: { unoptimized: process.env.IMAGE_OPTIMIZER_ENABLED !== "true" },
 };
 ```
 `next.config.mjs`, Muster B (Proxy):
@@ -80,9 +82,13 @@ export default {
     return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },
   experimental: { turbopackFileSystemCacheForBuild: false },
+  // Bildoptimierer aus wie im frontend-starter (Grund im Skill frontend-build, Abschnitt „Bilder“)
+  images: { unoptimized: process.env.IMAGE_OPTIMIZER_ENABLED !== "true" },
 };
 ```
 > ⚠️ **Build-Cache aus** (`experimental.turbopackFileSystemCacheForBuild: false`, im `frontend-starter` schon gesetzt): Next.js 16 speichert bei `next build` Zwischenstände in `.next/cache/turbopack`, und der Build-Server behält `.next/cache` von Bau zu Bau. Am 03.12.2026 kam so ein einmal gecachter Fehler auch nach der Reparatur bei jedem Bau wieder. Lokal landen ohne den Schalter außerdem Umgebungswerte im Cache. `next dev` behält seinen Cache.
+
+> ⚠️ **Bildoptimierer aus** (`images.unoptimized`, im `frontend-starter` schon gesetzt): `/_next/image` holt Bilder über den eigenen Server nach und folgt dabei auch dem `/api`-Rewrite aus Muster B, an Regeln eines vorgeschalteten Webservers vorbei. Einschalten nur mit `IMAGE_OPTIMIZER_ENABLED=true` beim Bauen und beim Start, nie zusammen mit Muster B (Skill `frontend-build`, Abschnitt „Bilder“).
 
 **Tailwind 4 (CSS-first — kein `tailwind.config.ts` mehr):**
 
